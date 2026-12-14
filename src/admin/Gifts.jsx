@@ -23,8 +23,24 @@ export default function Gifts() {
   const [busy, setBusy] = useState('')
   const [del, setDel] = useState(null)          // { id, number, code, typed } — potwierdzenie kodem z ekranu
 
+  const [home, setHome] = useState(null)      // tryb świąteczny strony głównej (site_content.swieta.home)
+
   const load = () => adminApi('gifts.list').then((d) => { setData(d); setFee(String(d.inpost / 100)) }).catch((e) => setErr(e.message))
-  useEffect(() => { load() }, [])
+  const loadHome = () => adminApi('content.get')
+    .then((rows) => setHome((rows || []).find((r) => r.key === 'swieta.home')?.value === '1'))
+    .catch(() => setHome(false))
+  useEffect(() => { load(); loadHome() }, [])
+
+  async function toggleHome() {
+    const on = !home
+    const msg = on
+      ? 'Włączyć TRYB ŚWIĄTECZNY na stronie głównej?\n\nZamiast banera Maserati pojawi się świąteczny hero z przyciskiem „Stwórz voucher” (prowadzi do /swieta-2026/voucher).'
+      : 'Wyłączyć tryb świąteczny?\n\nNa stronie głównej wróci zwykły baner.'
+    if (!confirm(msg)) return
+    setBusy('home')
+    try { await adminApi('content.set', { data: { 'swieta.home': on ? '1' : '0' } }); await loadHome() } catch (e) { alert(e.message) }
+    setBusy('')
+  }
 
   const orders = data?.orders || []
   const paidReal = orders.filter((o) => o.status === 'paid' && !o.is_test)
@@ -92,6 +108,25 @@ export default function Gifts() {
       <div className="adm-bar">
         <h2 className="adm-h">Vouchery świąteczne</h2>
         <a className="adm-btn-sec" href="/swieta-2026" target="_blank" rel="noreferrer">Otwórz stronę ↗</a>
+      </div>
+
+      <div className={`adm-card adm-gift-mode adm-xmas-home ${home ? 'is-on' : ''}`}>
+        <div>
+          <div className="adm-card-title">Strona główna — tryb świąteczny</div>
+          <div className={`adm-gift-badge ${home ? 'is-live' : ''}`}>{home == null ? '…' : home ? 'WŁĄCZONY' : 'WYŁĄCZONY'}</div>
+          <p className="adm-muted" style={{ marginTop: 8 }}>
+            {home
+              ? 'Na górze strony głównej jest świąteczny hero (lampki, vouchery, film) z przyciskiem „Stwórz voucher” → konfigurator świąteczny.'
+              : 'Na górze strony głównej jest zwykły baner Maserati. Po włączeniu pojawi się hero z /swieta-2026.'}
+          </p>
+        </div>
+        <div className="adm-gift-actions">
+          <button type="button" role="switch" aria-checked={!!home} aria-label="Tryb świąteczny strony głównej"
+            className={`adm-switch ${home ? 'is-on' : ''}`} disabled={home == null || busy === 'home'} onClick={toggleHome}>
+            <span className="adm-switch-knob" />
+          </button>
+          <a className="adm-link" href="/" target="_blank" rel="noreferrer">Podgląd strony głównej ↗</a>
+        </div>
       </div>
 
       <div className="adm-card adm-gift-mode">

@@ -3,12 +3,13 @@ import { createContext, useContext, useEffect, useState, useCallback } from 'rea
 import { DEFAULTS } from '../data/defaults.js'
 import { rest } from './api.js'
 
-const Ctx = createContext({ c: DEFAULTS, editing: false, setKey: () => {}, onUpload: null })
+const Ctx = createContext({ c: DEFAULTS, loaded: false, editing: false, setKey: () => {}, onUpload: null })
 
 let cache = null
 
 export function ContentProvider({ children, editing = false, onDirty, onUpload = null }) {
   const [c, setC] = useState(() => cache || DEFAULTS)
+  const [loaded, setLoaded] = useState(() => !!cache)   // czy przyszły już wartości z bazy
 
   useEffect(() => {
     if (cache) return
@@ -18,8 +19,9 @@ export function ContentProvider({ children, editing = false, onDirty, onUpload =
         for (const r of rows) over[r.key] = r.value
         cache = { ...DEFAULTS, ...over }
         setC(cache)
+        setLoaded(true)
       })
-      .catch(() => {})
+      .catch(() => setLoaded(true))
   }, [])
 
   const setKey = useCallback((key, value) => {
@@ -31,7 +33,7 @@ export function ContentProvider({ children, editing = false, onDirty, onUpload =
     onDirty?.(key, value)
   }, [onDirty])
 
-  return <Ctx.Provider value={{ c, editing, setKey, onUpload }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ c, loaded, editing, setKey, onUpload }}>{children}</Ctx.Provider>
 }
 
 export function useContent() { return useContext(Ctx) }

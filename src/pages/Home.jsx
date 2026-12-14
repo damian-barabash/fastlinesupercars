@@ -1,5 +1,6 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { T, Img } from '../lib/content.jsx'
+import { T, Img, useContent } from '../lib/content.jsx'
 import { useProducts } from '../lib/products.js'
 import { addToCart } from '../lib/cart.js'
 import { Reveal, Stagger, Item } from '../components/Reveal.jsx'
@@ -8,6 +9,23 @@ import Faq from '../components/Faq.jsx'
 import Reviews from '../components/Reviews.jsx'
 import ContactSection from '../components/ContactSection.jsx'
 import './home.css'
+
+// hero świąteczny — osobny chunk (ten sam co /swieta-2026), pobierany tylko w trybie świątecznym
+const SwietaHero = lazy(() => import('./swieta/Swieta.jsx').then((m) => ({ default: m.SwietaHero })))
+const XMAS_KEY = 'fs_xmas_home'
+
+/* Tryb świąteczny: `site_content.swieta.home = '1'` (panel → Święta). Zanim baza odpowie,
+   bierzemy ostatnią znaną wartość z localStorage — powracający nie widzą mignięcia Maserati. */
+function useXmasHome() {
+  const { c, loaded } = useContent()
+  const [last] = useState(() => { try { return localStorage.getItem(XMAS_KEY) === '1' } catch { return false } })
+  const on = loaded ? c['swieta.home'] === '1' : last
+  useEffect(() => {
+    if (!loaded) return
+    try { localStorage.setItem(XMAS_KEY, on ? '1' : '0') } catch { /* tryb prywatny */ }
+  }, [loaded, on])
+  return on
+}
 
 const BEN_ICONS = [
   '/img/2024_06_ikona-medal.svg',
@@ -20,22 +38,29 @@ const BEN_ICONS = [
 
 export default function Home() {
   const products = useProducts()
+  const xmas = useXmasHome()
 
   const cars = products.filter((p) => p.id !== 'voucher')
   const voucher = products.find((p) => p.id === 'voucher')
 
   return (
     <main>
-      {/* HERO — original Maserati banner with FAST -10% promo */}
-      <section className="hero">
-        <Img k="img.hero" alt="Zarezerwuj swoją przejażdżkę marzeń — Maserati MC20 na torze. 10% zniżki z kodem FAST na zakupy powyżej 500 zł" className="hero-img" fetchpriority="high" />
-        <div className="hero-overlay wrap">
-          <div className="hero-ctas">
-            <Link to="/oferta" className="btn btn-red hero-btn">Wybierz auto&nbsp;&nbsp;»</Link>
-            <Link to="/produkt/voucher" className="btn btn-white hero-btn">Kup voucher</Link>
-          </div>
+      {xmas ? (
+        <div className="xm xm-home">
+          <Suspense fallback={<div className="xm-home-ph" />}><SwietaHero /></Suspense>
         </div>
-      </section>
+      ) : (
+        /* HERO — original Maserati banner with FAST -10% promo */
+        <section className="hero">
+          <Img k="img.hero" alt="Zarezerwuj swoją przejażdżkę marzeń — Maserati MC20 na torze. 10% zniżki z kodem FAST na zakupy powyżej 500 zł" className="hero-img" fetchpriority="high" />
+          <div className="hero-overlay wrap">
+            <div className="hero-ctas">
+              <Link to="/oferta" className="btn btn-red hero-btn">Wybierz auto&nbsp;&nbsp;»</Link>
+              <Link to="/produkt/voucher" className="btn btn-white hero-btn">Kup voucher</Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* BENEFITS — dark carbon band like original */}
       <section className="benefits-sec carbon">

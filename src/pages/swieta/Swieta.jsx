@@ -16,68 +16,9 @@ const ease = [0.22, 1, 0.36, 1]
 
 export default function Swieta() {
   useOswald()
-  const products = useProducts()
-  const from = Math.min(...products.filter((p) => TEMPLATE_IDS.includes(p.id)).map((p) => p.price_from).filter(Boolean))
-  const heroRef = useRef(null)
-
-  // światło podąża za kursorem (tylko desktop, zmienne CSS — bez re-renderów)
-  useEffect(() => {
-    const el = heroRef.current
-    if (!el || window.matchMedia('(hover: none)').matches) return
-    let raf = 0
-    const on = (e) => {
-      if (raf) return
-      raf = requestAnimationFrame(() => {
-        raf = 0
-        const r = el.getBoundingClientRect()
-        el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`)
-        el.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`)
-        // przechył kart voucherów (−0,5…0,5)
-        el.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3))
-        el.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3))
-      })
-    }
-    el.addEventListener('pointermove', on)
-    return () => { el.removeEventListener('pointermove', on); cancelAnimationFrame(raf) }
-  }, [])
-
-  const words = [['Najszybszy', ''], ['prezent', 'xm-red'], ['na Święta!', '']]
-
   return (
     <div className="xm">
-      <section className="xm-hero" ref={heroRef}>
-        <div className="xm-hero-bg" aria-hidden="true"><Sparks n={26} /></div>
-        <Lights />
-        <div className="wrap xm-hero-in">
-         <div className="xm-hero-txt">
-          <h1 className="xm-h1">
-            {words.map(([w, c], i) => (
-              <motion.span key={w} className={c} initial={{ opacity: 0, y: '0.5em', filter: 'blur(10px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.8, delay: 0.12 + i * 0.12, ease }}>
-                {w}
-              </motion.span>
-            ))}
-          </h1>
-          <motion.p className="xm-lead" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.5, ease }}>
-            Przejazd supersamochodem po torze z&nbsp;imieniem bliskiej osoby na voucherze.
-            PDF od razu na e-mail — albo wydruk w&nbsp;kopercie prosto do Paczkomatu.
-          </motion.p>
-          <motion.div className="xm-cta-row" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.62, ease }}>
-            <Link to={GO} className="btn xm-btn xm-light"><GiftIco />Stwórz voucher<span className="xm-arrow">→</span></Link>
-            <span className="xm-meta">{Number.isFinite(from) ? <>od <b>{zl(from)}</b> · </> : null}ważny 12 miesięcy · 5 torów</span>
-          </motion.div>
-         </div>
-          {/* vouchery wachlarzem: z tyłu BMW, z przodu Porsche z imieniem — tak wygląda prezent */}
-          <motion.div className="xm-hero-cards" aria-hidden="true" initial={{ opacity: 0, y: 50, rotate: -12 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 1.1, delay: 0.3, ease }}>
-            <div className="xm-hc-float">
-              <GiftVoucher productId="bmw-m2" name="Ani" small className="xm-hc xm-hc-back" />
-              <GiftVoucher productId="porsche-911" name="Łukasza" line="Nowe Porsche 911 4 GTS — 3 okrążenia" className="xm-hc xm-hc-front" />
-            </div>
-          </motion.div>
-        </div>
-        <motion.div className="xm-stage" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, delay: 0.35, ease }}>
-          <LoopVideo />
-        </motion.div>
-      </section>
+      <SwietaHero />
 
       <section className="xm-steps">
         <div className="wrap xm-steps-in">
@@ -126,6 +67,74 @@ export default function Swieta() {
         </div>
       </section>
     </div>
+  )
+}
+
+/* Hero strony świątecznej. Używany też na stronie głównej, gdy w panelu włączony jest
+   tryb świąteczny (`site_content` → `swieta.home = '1'`, zakładka Święta). */
+export function SwietaHero() {
+  useOswald()
+  const products = useProducts()
+  const from = Math.min(...products.filter((p) => TEMPLATE_IDS.includes(p.id)).map((p) => p.price_from).filter(Boolean))
+  const heroRef = useRef(null)
+
+  // światło podąża za kursorem (tylko desktop, zmienne CSS — bez re-renderów)
+  useEffect(() => {
+    const el = heroRef.current
+    if (!el || window.matchMedia('(hover: none)').matches) return
+    let raf = 0
+    const on = (e) => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        const r = el.getBoundingClientRect()
+        el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`)
+        el.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`)
+        // przechył kart voucherów (−0,5…0,5)
+        el.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3))
+        el.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3))
+      })
+    }
+    el.addEventListener('pointermove', on)
+    return () => { el.removeEventListener('pointermove', on); cancelAnimationFrame(raf) }
+  }, [])
+
+  const words = [['Najszybszy', ''], ['prezent', 'xm-red'], ['na Święta!', '']]
+
+  return (
+      <section className="xm-hero" ref={heroRef}>
+        <div className="xm-hero-bg" aria-hidden="true"><Sparks n={26} /></div>
+        <Lights />
+        <div className="wrap xm-hero-in">
+         <div className="xm-hero-txt">
+          <h1 className="xm-h1">
+            {words.map(([w, c], i) => (
+              <motion.span key={w} className={c} initial={{ opacity: 0, y: '0.5em', filter: 'blur(10px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.8, delay: 0.12 + i * 0.12, ease }}>
+                {w}
+              </motion.span>
+            ))}
+          </h1>
+          <motion.p className="xm-lead" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.5, ease }}>
+            Przejazd supersamochodem po torze z&nbsp;imieniem bliskiej osoby na voucherze.
+            PDF od razu na e-mail — albo wydruk w&nbsp;kopercie prosto do Paczkomatu.
+          </motion.p>
+          <motion.div className="xm-cta-row" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.62, ease }}>
+            <Link to={GO} className="btn xm-btn xm-light"><GiftIco />Stwórz voucher<span className="xm-arrow">→</span></Link>
+            <span className="xm-meta">{Number.isFinite(from) ? <>od <b>{zl(from)}</b> · </> : null}ważny 12 miesięcy · 5 torów</span>
+          </motion.div>
+         </div>
+          {/* vouchery wachlarzem: z tyłu BMW, z przodu Porsche z imieniem — tak wygląda prezent */}
+          <motion.div className="xm-hero-cards" aria-hidden="true" initial={{ opacity: 0, y: 50, rotate: -12 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 1.1, delay: 0.3, ease }}>
+            <div className="xm-hc-float">
+              <GiftVoucher productId="bmw-m2" name="Ani" small className="xm-hc xm-hc-back" />
+              <GiftVoucher productId="porsche-911" name="Łukasza" line="Nowe Porsche 911 4 GTS — 3 okrążenia" className="xm-hc xm-hc-front" />
+            </div>
+          </motion.div>
+        </div>
+        <motion.div className="xm-stage" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.1, delay: 0.35, ease }}>
+          <LoopVideo />
+        </motion.div>
+      </section>
   )
 }
 

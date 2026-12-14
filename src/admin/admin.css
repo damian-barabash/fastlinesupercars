@@ -381,3 +381,12 @@
 .adm-bw-voucher + .adm-bw-voucher { margin-top: 8px; }
 .adm-bw-voucher > span { font-size: 12px; display: block; }
 .adm-bw-voucher > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* przełącznik (tryb świąteczny strony głównej) */
+.adm-switch { position: relative; width: 58px; height: 32px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: #d4d4da; transition: background .25s; flex: 0 0 auto; }
+.adm-switch:disabled { opacity: .55; cursor: default; }
+.adm-switch:focus-visible { outline: 3px solid rgba(225,6,0,.35); outline-offset: 2px; }
+.adm-switch.is-on { background: var(--red); }
+.adm-switch-knob { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.22,1,.36,1); }
+.adm-switch.is-on .adm-switch-knob { transform: translateX(26px); }
+.adm-xmas-home.is-on { box-shadow: inset 4px 0 0 var(--red); }

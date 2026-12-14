@@ -123,6 +123,8 @@ export const DEFAULTS = {
 
   // --- site images (editable in admin "Zdjęcia" tab) ---
   'img.hero': '/img/hero-banner-maserati.webp',
+  // tryb świąteczny strony głównej: '1' = hero z /swieta-2026 zamiast banera (panel → Święta)
+  'swieta.home': '0',
   'img.vban_bg': '/img/voucher-tlo.webp',
   'img.vban_card': '/img/voucher-karta.webp',
   'img.steps_map': '/img/kroki-mapa.webp',

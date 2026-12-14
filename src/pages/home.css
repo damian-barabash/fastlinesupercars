@@ -109,3 +109,13 @@
   .rev-sec { padding: 72px 0; }
   .about-band { padding: 72px 0; }
 }
+
+/* tryb świąteczny: hero z /swieta-2026 (style w swieta.css, ładowane razem z chunkiem) */
+.xm-home-ph { min-height: calc(100svh - 120px); background: linear-gradient(180deg, #c8141b 0%, #a90e15 60%, #86080f 100%); }
+/* na /swieta-2026 gradient .xm rozciąga się na całą stronę (~2× wysokość hero); tu jest tylko hero,
+   więc odtwarzamy górną połowę tamtego gradientu — inaczej odcień tła nie zgadza się z krawędziami filmu */
+.xm.xm-home {
+  background:
+    radial-gradient(1300px 760px at 50% -8%, #ef3a35 0%, rgba(239,58,53,0) 62%),
+    linear-gradient(180deg, #c8141b 0%, #a90e15 77%, #9e0c13 100%);
+}
