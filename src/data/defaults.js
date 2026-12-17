@@ -72,7 +72,7 @@ export const DEFAULTS = {
   'faq.3.q': 'Czas przejazdu',
   'faq.3.a': 'Przed jazdą opiekun auta udzieli ci szkolenia odnośnie toru oraz samochodu. Czas przejazdu zależy od długości toru, liczby okrążeń oraz indywidualnych umiejętności kierowcy.',
   'faq.4.q': 'Lokalizacja i terminy',
-  'faq.4.a': 'Jeździmy na 6 torach w całej Polsce. Realizacja przejazdów na Torze Łódź odbywa się przez cały rok. Realizacja voucherów na pozostałych torach odbędzie się w sezonie letnim maj-październik 2026.',
+  'faq.4.a': 'Jeździmy na 6 torach w całej Polsce. Realizacja przejazdów na Torze Łódź odbywa się przez cały rok. Realizacja voucherów na pozostałych torach odbędzie się w sezonie letnim maj-październik 2027.',
   'faq.5.q': 'Pogoda',
   'faq.5.a': 'Dbamy o Twoje bezpieczeństwo podczas realizacji vouchera. W przypadku wystąpienia niekorzystnych warunków atmosferycznych, istotnie zagrażających bezpieczeństwu przejazdu, możemy zaproponować ci wymianę auta, zmianę terminu lub godziny przejazdu.',
   'faq.6.q': 'Osoby towarzyszące',
