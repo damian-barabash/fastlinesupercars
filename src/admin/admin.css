@@ -390,3 +390,31 @@
 .adm-switch-knob { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.22,1,.36,1); }
 .adm-switch.is-on .adm-switch-knob { transform: translateX(26px); }
 .adm-xmas-home.is-on { box-shadow: inset 4px 0 0 var(--red); }
+
+/* ---------- Ustawienia: powiadomienia o zakupach ---------- */
+.adm-notify-lead { margin-bottom: 16px; max-width: 640px; }
+.adm-notify { list-style: none; margin: 0 0 20px; padding: 0; }
+.adm-notify li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ececf0; }
+.adm-notify-main { min-width: 0; overflow-wrap: anywhere; }
+.adm-notify-main .adm-badge { margin-left: 10px; }
+.adm-notify-why { font-size: 13px; margin-top: 4px; }
+.adm-notify-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.adm-notify-actions button[disabled] { opacity: .45; cursor: default; }
+.adm-notify-add { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+.adm-notify-add .field { flex: 0 1 340px; margin: 0; }
+.adm-notify-add .field input { width: 100%; }
+@media (max-width: 620px) {
+  .adm-notify li { flex-direction: column; align-items: stretch; }
+  .adm-notify-main .adm-badge { margin: 6px 0 0; display: table; }
+}
+.adm-notify-main b { font-size: 15px; }
+
+/* dziesięć zakładek: na desktopie jeden wiersz, a gdy brak miejsca — przewijanie zamiast zawijania pod nagłówek */
+@media (min-width: 1101px) {
+  .adm-tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .adm-tabs::-webkit-scrollbar { display: none; }
+  .adm-tabs button { flex: 0 0 auto; white-space: nowrap; }
+}
+@media (min-width: 1101px) and (max-width: 1640px) {
+  .adm-tabs button { padding-left: 11px; padding-right: 11px; letter-spacing: .05em; }
+}

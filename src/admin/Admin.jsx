@@ -7,6 +7,7 @@ import Vouchers from './Vouchers.jsx'
 import Spam from './Spam.jsx'
 import Gifts from './Gifts.jsx'
 import BlackWeek from './BlackWeek.jsx'
+import Settings from './Settings.jsx'
 import './admin.css'
 
 const TABS = [
@@ -19,6 +20,7 @@ const TABS = [
   ['vouchers', 'Vouchery'],
   ['templates', 'Szablony'],
   ['spam', 'Spam'],
+  ['settings', 'Ustawienia'],
 ]
 
 // grosze <-> złote helpers for form fields
@@ -63,6 +65,7 @@ export default function Admin() {
         {tab === 'vouchers' && <Vouchers />}
         {tab === 'templates' && <Templates />}
         {tab === 'spam' && <Spam />}
+        {tab === 'settings' && <Settings />}
       </main>
     </div>
   )

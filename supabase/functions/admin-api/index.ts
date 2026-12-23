@@ -2,6 +2,7 @@
 // login | logout | content.get/set | products.list/save | orders.list
 // vouchers.list/update/generate/import/batches/delete/deleteBatch | promos.list/save/delete
 // templates.* | upload | voucherPdfUrl | stats
+// notify.get / notify.set / notify.test — adresy powiadomień o zakupach (panel → Ustawienia)
 // spam.list / spam.release / spam.delete — kwarantanna poczty przychodzącej (mail-forward, migracja 008)
 // gifts.list / gifts.ship / gifts.unship / gifts.settings / gifts.delete — vouchery świąteczne (/swieta-2026, migracja 009)
 //
@@ -9,6 +10,7 @@
 //   * `product` — kod na konkretny przejazd, realizowany przy rezerwacji terminu
 //   * `amount`  — bon kwotowy, którym płaci się w koszyku (jednorazowy, nominał w `amount_grosze`)
 import { compare } from 'https://esm.sh/bcrypt-ts@5.0.2'
+import { NOTIFY_KEY, badEmails, blockedSince, mailEvent, officeEmails, parseEmails, sendOffice } from '../_shared/office.ts'
 
 const SB_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -414,6 +416,44 @@ Deno.serve(async (req) => {
         if (entries.length)
           await db('settings', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(entries) })
         return J({ ok: true })
+      }
+
+      case 'notify.get': {
+        const rows = []
+        for (const email of await officeEmails()) rows.push({ email, blocked_since: await blockedSince(email) })
+        return J({ rows })
+      }
+
+      case 'notify.set': {
+        const list = parseEmails(Array.isArray(body.emails) ? body.emails.join('\n') : body.emails)
+        const bad = badEmails(list)
+        if (bad.length) return J({ error: `Nieprawidłowy adres: ${bad.join(', ')}` }, 400)
+        if (!list.length) return J({ error: 'Zostaw co najmniej jeden adres' }, 400)
+        if (list.length > 10) return J({ error: 'Najwyżej 10 adresów' }, 400)
+        await db('settings', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify([{ key: NOTIFY_KEY, value: list.join('\n') }]),
+        })
+        return J({ ok: true, emails: list })
+      }
+
+      case 'notify.test': {
+        // tylko adres z zapisanej listy — panel nie może służyć do pisania do obcych
+        const email = String(body.email || '').trim().toLowerCase()
+        if (!(await officeEmails()).includes(email)) return J({ error: 'Najpierw zapisz ten adres' }, 400)
+        const [r] = await sendOffice([email], {
+          subject: 'Test powiadomień o zakupach — Fastline Supercars',
+          html: '<div style="font:15px/1.6 Arial,sans-serif;color:#222"><p><b>To jest test.</b></p><p>Na ten adres będą przychodzić informacje o każdym zakupie na fastlinesupercars.pl. Adresy można zmienić w panelu → Ustawienia.</p></div>',
+        }, true)
+        if (!r.ok) return J({ email, event: 'failed', reason: r.err })
+        // Resend przyjmuje list od razu, a o odbiciu wie dopiero po odpowiedzi serwera odbiorcy
+        let st: { event: string; reason?: string } = { event: 'sent' }
+        for (let i = 0; i < 8; i++) {
+          await new Promise((x) => setTimeout(x, 1500))
+          st = await mailEvent(r.id!)
+          if (['delivered', 'bounced', 'suppressed', 'complained', 'failed'].includes(st.event)) break
+        }
+        return J({ email, ...st })
       }
 
       case 'promos.list': {

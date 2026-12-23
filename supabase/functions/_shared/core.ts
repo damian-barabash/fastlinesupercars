@@ -2,6 +2,7 @@
 // realizacja opłaconego zamówienia). Używane przez `shop` i `tpay-notify`.
 import { PDFDocument, rgb } from 'https://esm.sh/pdf-lib@1.17.1'
 import fontkit from 'https://esm.sh/@pdf-lib/fontkit@1.1.1'
+import { officeEmails, sendOffice } from './office.ts'
 
 export const SB_URL = Deno.env.get('SUPABASE_URL')!
 export const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -236,7 +237,7 @@ async function pickTemplate(order: OrderRow, regular: string) {
 
 /**
  * Wystawia voucher (kod + PDF), zapisuje go, oznacza zamówienie jako opłacone
- * i wysyła maile (klient + kopia do biura). Idempotentne: dla zamówienia już
+ * i wysyła maile (klient + powiadomienie biura). Idempotentne: dla zamówienia już
  * opłaconego zwraca istniejący voucher i nic nie wysyła ponownie.
  */
 export async function fulfillOrder(order: OrderRow, paidAmount?: number) {
@@ -420,31 +421,65 @@ export async function fulfillOrder(order: OrderRow, paidAmount?: number) {
   // tryb testowy strony świątecznej: mail tylko do kupującego, biuro nic nie dostaje
   if (order.is_test) return { already: false, code, bonus_code: bonus?.code, valid_until: validISO, mail_sent: sent.ok, pdf: !pdfMissing }
 
-  // kopia dla biura — każde opłacone zamówienie ląduje w skrzynce rezerwacji
-  await sendMail(CONTACT_TO, `${dd ? 'DO WYSŁANIA — INPOST — ' : ''}${gift ? 'Voucher świąteczny' : 'Nowe zamówienie'} #${order.number} — ${order.customer_name} (${zl(order.total)})${bonus ? ' — BLACK 1+1' : ''}${inv ? ' — FAKTURA' : ''}`, mailShell(`
-    ${dd ? `<div style="background:#131316;border:1px solid #d4a017;padding:16px 20px;margin:0 0 18px">
-      <div style="color:#d4a017;font-size:11px;letter-spacing:2px;font-weight:bold">DO WYSŁANIA — WYDRUK DO PACZKOMATU</div>
-      <div style="color:#b9b9c0;font-size:14px;line-height:1.7;margin-top:6px">${lockerLines}</div>
-      <div style="color:#8a8a92;font-size:12px;margin-top:6px">Po nadaniu wpisz numer przesyłki w panelu → Święta.</div>
-    </div>` : ''}
-    <div style="color:#c8102e;font-size:12px;letter-spacing:3px;font-weight:bold">${gift ? 'VOUCHER ŚWIĄTECZNY' : 'NOWE ZAMÓWIENIE'}</div>
-    <h1 style="color:#fff;font-size:20px;margin:10px 0">#${order.number} · ${zl(order.total)}</h1>
-    <p style="color:#b9b9c0;font-size:14px;line-height:1.8">
-      Klient: <b style="color:#fff">${esc(order.customer_name)}</b><br>
-      E-mail: ${esc(order.customer_email)}${order.customer_phone ? `<br>Tel: ${esc(order.customer_phone)}` : ''}
-      ${order.gift_for ? `<br>Voucher dla: <b style="color:#fff">${esc(order.gift_for)}</b>` : ''}
-      ${bonus ? `<br>Drugi voucher (gratis, kod ${esc(order.bonus_code!)}) dla: <b style="color:#fff">${esc(bonusFor)}</b>` : ''}
-      ${order.notes ? `<br>${esc(order.notes)}` : ''}
-    </p>
-    ${inv ? `<div style="background:#131316;border:1px solid #c8102e;padding:16px 20px;margin:4px 0 18px">
-      <div style="color:#c8102e;font-size:11px;letter-spacing:2px;font-weight:bold">KLIENT PROSI O FAKTURĘ VAT</div>
-      <div style="color:#fff;font-size:14px;line-height:1.7;margin-top:6px">${invoiceLines}</div>
-    </div>` : ''}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemsRows}${discountRow}</table>
-    <div style="color:#8a8a92;font-size:13px;margin-top:18px">Kod vouchera: <b style="color:#fff">${code}</b>${bonus ? ` · gratis: <b style="color:#fff">${bonus.code}</b>` : ''} · ważny do ${validPL}</div>
-    ${!pdfMissing ? '' : '<div style="color:#ff6b6b;font-size:13px;margin-top:10px">UWAGA: nie udało się wygenerować PDF (brak szablonu?) — wyślij voucher ręcznie.</div>'}
-    ${sent.ok ? '' : '<div style="color:#ff6b6b;font-size:13px;margin-top:10px">UWAGA: e-mail do klienta nie został wysłany!</div>'}
-  `), attachments)
+  // Powiadomienie biura o zakupie — na adresy z panelu → Ustawienia, ze wszystkim, co wiemy.
+  // Voucher jest już wystawiony, więc błąd tutaj nie może wywrócić realizacji.
+  try {
+    const o = (await db(`orders?id=eq.${order.id}&select=*`))?.[0] || order   // świeży wiersz: data i sposób płatności
+    const when = (d?: string | null) => d ? new Date(d).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', dateStyle: 'short', timeStyle: 'short' }) : ''
+    const rows = (list: [string, string | null | undefined | false][]) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${list
+      .filter(([, v]) => v).map(([k, v]) => `<tr>
+        <td width="170" valign="top" style="padding:6px 12px 6px 0;color:#8a8a92;font-size:14px;line-height:1.5">${k}</td>
+        <td valign="top" style="padding:6px 0;color:#fff;font-size:14px;line-height:1.5">${v}</td></tr>`).join('')}</table>`
+    const head = (t: string) => `<h2 style="color:#fff;font-size:16px;margin:28px 0 8px">${t}</h2>`
+    const link = (href: string, t: string) => `<a href="${esc(href)}" style="color:#fff">${esc(t)}</a>`
+    const alert = (t: string) => `<div style="background:#3a1114;border:1px solid #ff6b6b;color:#ffb3b3;font-size:14px;line-height:1.5;padding:12px 16px;margin:0 0 16px">${t}</div>`
+    const method = ({ tpay: 'Tpay (online)', voucher: 'W całości kodem / bonem' } as Record<string, string>)[o.payment_method] || o.payment_method || ''
+
+    const officeHtml = mailShell(`
+      <h1 style="color:#fff;font-size:22px;margin:0 0 16px">${gift ? 'Voucher świąteczny' : 'Nowe zamówienie'} #${order.number} — ${zl(order.total)}</h1>
+      ${sent.ok ? '' : alert('E-mail z voucherem do klienta nie został wysłany. Prześlij klientowi voucher z załącznika.')}
+      ${pdfMissing ? alert('Nie udało się wygenerować PDF. Voucher trzeba przygotować i wysłać ręcznie.') : ''}
+      ${dd ? alert(`<b>Do wysłania: wydruk do Paczkomatu InPost</b><br>${lockerLines}<br>Po nadaniu wpisz numer przesyłki w panelu → Święta.`) : ''}
+      ${inv ? alert(`<b>Klient prosi o fakturę VAT</b><br>${invoiceLines}`) : ''}
+      ${head('Klient')}
+      ${rows([
+        ['Imię i nazwisko', `<b>${esc(order.customer_name)}</b>`],
+        ['E-mail', link(`mailto:${order.customer_email}`, order.customer_email)],
+        ['Telefon', order.customer_phone ? link(`tel:${order.customer_phone.replace(/[^+\d]/g, '')}`, order.customer_phone) : 'nie podano'],
+      ])}
+      ${head('Zakup')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemsRows}${discountRow}
+        <tr><td style="padding:12px 0;color:#8a8a92;font-size:14px">Razem</td>
+        <td style="padding:12px 0;color:#fff;font-size:18px;font-weight:bold" align="right">${zl(order.total)}</td></tr>
+      </table>
+      ${head('Voucher')}
+      ${rows([
+        ['Dla kogo', `<b>${esc(recipient)}</b>${order.gift_for ? ' (prezent)' : ''}`],
+        ['Kod', `<b>${code}</b>`],
+        ['Drugi voucher (gratis)', bonus && `<b>${bonus.code}</b> dla ${esc(bonusFor)}`],
+        ['Ważny do', validPL],
+        ['Dostawa', dd ? 'E-mail + wydruk do Paczkomatu InPost' : 'E-mail (PDF)'],
+      ])}
+      ${head('Płatność')}
+      ${rows([
+        ['Sposób', esc(method)],
+        ['Wpłacono', paidAmount != null && zl(paidAmount)],
+        ['Transakcja Tpay', o.tpay_title && esc(o.tpay_title)],
+        ['Zamówiono', when(o.created_at)],
+        ['Opłacono', when(o.paid_at)],
+        ['Źródło', gift ? 'Strona świąteczna (/swieta-2026)' : 'Sklep'],
+        ['Uwagi', order.notes && esc(order.notes)],
+        ['ID zamówienia', order.id],
+      ])}
+      <a href="${SITE}/admin" style="display:inline-block;background:#c8102e;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:13px 28px;margin-top:26px">Otwórz panel</a>`)
+
+    const what = order.items.map((it) => `${it.qty > 1 ? it.qty + '× ' : ''}${it.name}`).join(', ')
+    const res = await sendOffice(await officeEmails(), {
+      subject: `${dd ? 'DO WYSŁANIA — INPOST — ' : ''}${gift ? 'Voucher świąteczny' : 'Nowe zamówienie'} #${order.number} — ${order.customer_name}, ${what} (${zl(order.total)})${bonus ? ' — BLACK 1+1' : ''}${inv ? ' — FAKTURA' : ''}`.replace(/[\r\n]+/g, ' '),
+      html: officeHtml, attachments, replyTo: order.customer_email,
+    })
+    console.log(`office: #${order.number} → ${res.map((r) => `${r.email} ${r.ok ? r.id : 'BŁĄD'}`).join(', ')}`)
+  } catch (e) { console.error(`office: #${order.number} powiadomienie nie wyszło`, e) }
 
   return { already: false, code, bonus_code: bonus?.code, valid_until: validISO, mail_sent: sent.ok, pdf: !pdfMissing }
 }
